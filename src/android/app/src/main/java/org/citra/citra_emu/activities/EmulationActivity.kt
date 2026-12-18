@@ -396,11 +396,7 @@ class EmulationActivity : AppCompatActivity() {
             isRotationBlocked = false
             applyOrientationSettings()
         }
-        Toast.makeText(
-            applicationContext,
-            getString(R.string.emulation_menu_help),
-            Toast.LENGTH_LONG
-        ).show()
+        // Azahar RJ: no "Press Back to access the menu" toast at every game start.
     }
 
     fun displayMultiplayerDialog() {
