@@ -1,0 +1,115 @@
+name: azahar-rj-android
+
+# Azahar RJ: follows Azahar RF. Once a day (or on demand / on push to rj) it rebases the rj
+# branch onto rfandango/azahar-rf experimental; when anything changed it builds the Android
+# vanilla APK, signs it with this fork's key and publishes it as a GitHub release, which the
+# app's own update checker (UpdateChecker.kt -> yaakauna/azahar-rf) then offers on the device.
+
+on:
+  schedule:
+    - cron: "17 20 * * *" # 04:17 Hong Kong time
+  push:
+    branches: [ "rj" ]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build even if RF has nothing new"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rj-android
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.sync.outputs.build }}
+      sha: ${{ steps.sync.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: rj
+          fetch-depth: 0
+      - id: sync
+        name: Rebase rj onto RF experimental
+        run: |
+          git config user.name "yaakauna"
+          git config user.email "yaakauna@users.noreply.github.com"
+          git remote add upstream https://github.com/rfandango/azahar-rf.git
+          git fetch upstream experimental
+          build=false
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; then build=true; fi
+          if ! git merge-base --is-ancestor upstream/experimental HEAD; then
+            echo "RF has new commits:"; git log --oneline HEAD..upstream/experimental | head -50
+            git rebase upstream/experimental   # fails the job on a conflict: fix it by hand
+            git push --force-with-lease origin HEAD:rj
+            build=true
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: sync
+    if: needs.sync.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros
+      OS: android
+      TARGET: vanilla
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.sync.outputs.sha }}
+          submodules: recursive
+          fetch-depth: 0
+      - name: Set up cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ env.CCACHE_DIR }}
+          key: ${{ runner.os }}-rj-android-${{ needs.sync.outputs.sha }}
+          restore-keys: |
+            ${{ runner.os }}-rj-android-
+      - name: Install tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install ccache apksigner -y
+      - name: Update Android SDK CMake version
+        run: |
+          echo "y" | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "cmake;3.30.3"
+      - name: Build
+        run: JAVA_HOME=$JAVA_HOME_17_X64 ./.ci/android.sh
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          apk=$(find src/android/app/build/outputs/apk/vanilla/release -name '*.apk' | head -1)
+          short=$(git rev-parse --short=9 HEAD)
+          cp "$apk" "out/Azahar-RJ-${short}.apk"
+          apksigner verify --print-certs "out/Azahar-RJ-${short}.apk" | head -3
+          echo "SHORT=${short}" >> "$GITHUB_ENV"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: azahar-rj-${{ env.SHORT }}
+          path: out/*.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "rj-${SHORT}" out/*.apk \
+            --target "${{ needs.sync.outputs.sha }}" \
+            --title "Azahar RJ ${SHORT}" \
+            --notes "Azahar RF experimental + Azahar RJ changes. Built from ${{ needs.sync.outputs.sha }}."
