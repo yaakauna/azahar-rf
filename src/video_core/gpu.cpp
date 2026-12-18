@@ -370,10 +370,18 @@ GPU::GPU(Core::System& system, Frontend::EmuWindow& emu_window,
     // rules are given nobody to ask, and nothing of it is in their way)
     rule_verify = std::make_unique<TargetCheck>(*this);
 #endif
-    work_rules->Add(std::make_unique<RepeatedEyeRule>(rule_verify.get()));
-    work_rules->Add(std::make_unique<RepeatedRunRule>(rule_verify.get()));
-    work_rules->Add(std::make_unique<TwinPassRule>(
-        [this](const DrawPixelCopy& copy) { CarryOutPixelCopy(copy); }, rule_verify.get()));
+    // Azahar RJ: the rules can be turned off (per game) where they leave out work that shows.
+    const bool keep_all = Settings::values.keep_all_draws.GetValue();
+    const bool keep_twin = keep_all || Settings::values.keep_twin_pass.GetValue();
+    LOG_INFO(HW_GPU, "[RJ] draw rules: keep_twin_pass={} keep_all_draws={}", keep_twin, keep_all);
+    if (!keep_all) {
+        work_rules->Add(std::make_unique<RepeatedEyeRule>(rule_verify.get()));
+        work_rules->Add(std::make_unique<RepeatedRunRule>(rule_verify.get()));
+    }
+    if (!keep_twin) {
+        work_rules->Add(std::make_unique<TwinPassRule>(
+            [this](const DrawPixelCopy& copy) { CarryOutPixelCopy(copy); }, rule_verify.get()));
+    }
 
     impl->vblank_event = impl->timing.RegisterEvent(
         "GPU::VBlankCallback",

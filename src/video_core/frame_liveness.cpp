@@ -77,9 +77,10 @@ void FrameLiveness::UpdateActive() {
         Settings::values.render_3d.GetValue() != Settings::StereoRenderOption::Off &&
         Settings::values.render_3d_which_display.GetValue() != Settings::StereoWhichDisplay::None;
     const bool prev_run_ahead = run_ahead_active;
-    right_eye_active =
-        allowed && Settings::values.disable_right_eye_render.GetValue() && !stereo_shown;
-    run_ahead_active = Settings::values.run_ahead_frames.GetValue() > 0;
+    const bool keep_all = Settings::values.keep_all_draws.GetValue();
+    right_eye_active = allowed && Settings::values.disable_right_eye_render.GetValue() &&
+                       !keep_all && !stereo_shown;
+    run_ahead_active = !keep_all && Settings::values.run_ahead_frames.GetValue() > 0;
     const bool wanted = right_eye_active || run_ahead_active;
     if (wanted != active) {
         active = wanted;
