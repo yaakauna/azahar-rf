@@ -139,6 +139,16 @@ enum class BooleanSetting(
         CitraSettings.SECTION_RENDERER,
         true
     ),
+    KEEP_TWIN_PASS(
+        SettingKeys.keep_twin_pass(),
+        CitraSettings.SECTION_RENDERER,
+        false
+    ),
+    KEEP_ALL_DRAWS(
+        SettingKeys.keep_all_draws(),
+        CitraSettings.SECTION_RENDERER,
+        false
+    ),
     USE_ARTIC_BASE_CONTROLLER(
         SettingKeys.use_artic_base_controller(),
         CitraSettings.SECTION_CONTROLS,
@@ -206,6 +216,8 @@ enum class BooleanSetting(
 
     companion object {
         private val NOT_RUNTIME_EDITABLE = listOf(
+            KEEP_TWIN_PASS,
+            KEEP_ALL_DRAWS,
             PLUGIN_LOADER,
             ALLOW_PLUGIN_LOADER,
             ASYNC_SHADERS,

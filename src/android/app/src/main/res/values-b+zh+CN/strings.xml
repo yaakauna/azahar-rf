@@ -240,6 +240,10 @@
     <string name="factor3d_description">指定 3D 滑块按钮的值。启用立体 3D 模式时，应将其设置为高于 0% 的值。\n注意：实机硬件上不可能出现超过 100% 的深度值，并且可能会导致图形问题</string>
     <string name="disable_right_eye_render">禁用右眼渲染</string>
     <string name="disable_right_eye_render_description">极大地提高某些应用的性能，但可能会导致其他应用出现闪烁。</string>
+    <string name="keep_twin_pass">保留双遍绘制</string>
+    <string name="keep_twin_pass_description">绘制 RF 默认跳过的第二遍。可修复部分游戏的人物闪烁和残影（如逆转裁判）。下次启动游戏时生效。</string>
+    <string name="keep_all_draws">关闭绘制跳过优化</string>
+    <string name="keep_all_draws_description">关闭 RF 的全部绘制跳过规则（包括上一项）。能修复更多画面问题，但可能明显降低性能。下次启动游戏时生效。</string>
     <string name="cardboard_vr">Cardboard VR</string>
     <string name="cardboard_screen_size">纸板屏幕大小</string>
     <string name="cardboard_screen_size_description">将屏幕缩放至其原始大小的指定百分比。</string>

@@ -111,6 +111,8 @@ object SettingKeys {
     external fun preload_textures(): String
     external fun async_custom_loading(): String
     external fun disable_right_eye_render(): String
+    external fun keep_twin_pass(): String
+    external fun keep_all_draws(): String
     external fun audio_emulation(): String
     external fun enable_audio_stretching(): String
     external fun enable_realtime_audio(): String
