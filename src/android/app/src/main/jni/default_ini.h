@@ -326,6 +326,14 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # 0 : Enable right eye rendering, 1 (default): Disable right eye rendering
 )") DECLARE_KEY(disable_right_eye_render) BOOST_HANA_STRING(R"(
 
+# Azahar RJ: keep the second pass of scenes drawn twice (fixes flicker, e.g. Ace Attorney)
+# 0 (default): RF skips it, 1: draw it. Best set per game in config/custom/<title id>.ini
+)") DECLARE_KEY(keep_twin_pass) BOOST_HANA_STRING(R"(
+
+# Azahar RJ: turn off all of RF's draw-skipping rules (implies keep_twin_pass). Slower.
+# 0 (default): skip as RF does, 1: draw everything
+)") DECLARE_KEY(keep_all_draws) BOOST_HANA_STRING(R"(
+
 # Perform presentation on separate threads
 # Improves performance when using Vulkan in most applications.
 # Adds ~1 frame of input lag.

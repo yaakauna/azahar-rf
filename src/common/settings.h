@@ -738,6 +738,11 @@ struct Values {
     SwitchableSetting<bool> preload_textures{false, Keys::preload_textures};
     SwitchableSetting<bool> async_custom_loading{true, Keys::async_custom_loading};
     SwitchableSetting<bool> disable_right_eye_render{true, Keys::disable_right_eye_render};
+    // Azahar RJ: turn RF's draw-skipping rules off, usually per game (config/custom/<id>.ini).
+    // keep_twin_pass keeps a scene drawn twice (TwinPassRule); keep_all_draws also keeps
+    // repeated eyes and runs and the unseen eye. Read once, when the GPU is created.
+    SwitchableSetting<bool> keep_twin_pass{false, Keys::keep_twin_pass};
+    SwitchableSetting<bool> keep_all_draws{false, Keys::keep_all_draws};
 
     // Audio
     bool audio_muted;

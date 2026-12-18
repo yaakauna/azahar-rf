@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Azahar RJ: a dark icon background, to tell it apart from Azahar and Azahar RF -->
+    <color name="ic_launcher_background">#1C1B22</color>
+</resources>

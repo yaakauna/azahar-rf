@@ -75,7 +75,7 @@ void FrameLiveness::UpdateActive() {
         Settings::values.render_3d.GetValue() != Settings::StereoRenderOption::Off &&
         Settings::values.render_3d_which_display.GetValue() != Settings::StereoWhichDisplay::None;
     const bool wanted = allowed && Settings::values.disable_right_eye_render.GetValue() &&
-                        !stereo_shown;
+                        !Settings::values.keep_all_draws.GetValue() && !stereo_shown;
     if (wanted != active) {
         active = wanted;
         Forget();
