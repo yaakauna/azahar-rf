@@ -1402,6 +1402,26 @@ class SettingsFragmentPresenter(
                     BooleanSetting.DISABLE_RIGHT_EYE_RENDER.defaultValue
                 )
             )
+            add(
+                SwitchSetting(
+                    editingSettings,
+                    BooleanSetting.KEEP_TWIN_PASS,
+                    R.string.keep_twin_pass,
+                    R.string.keep_twin_pass_description,
+                    BooleanSetting.KEEP_TWIN_PASS.key,
+                    BooleanSetting.KEEP_TWIN_PASS.defaultValue
+                )
+            )
+            add(
+                SwitchSetting(
+                    editingSettings,
+                    BooleanSetting.KEEP_ALL_DRAWS,
+                    R.string.keep_all_draws,
+                    R.string.keep_all_draws_description,
+                    BooleanSetting.KEEP_ALL_DRAWS.key,
+                    BooleanSetting.KEEP_ALL_DRAWS.defaultValue
+                )
+            )
 
             add(
                 SwitchSetting(
