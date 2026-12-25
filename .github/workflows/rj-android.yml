@@ -1,19 +1,22 @@
 name: azahar-rj-android
 
-# Azahar RJ: follows Azahar RF. Once a day (or on demand / on push to rj) it rebases the rj
-# branch onto rfandango/azahar-rf experimental; when anything changed it builds the Android
-# vanilla APK, signs it with this fork's key and publishes it as a GitHub release, which the
-# app's own update checker (UpdateChecker.kt -> yaakauna/azahar-rf) then offers on the device.
+# Azahar RJ: follows Azahar RF stable releases (non-prerelease, non-Turnip).
+# Once a day (or on demand / on push to rj) it checks rfandango/azahar-rf for a new
+# stable release; when one is newer than rj and not yet released here, it rebases rj
+# onto that release tag, builds the Android vanilla APK, signs it with this fork's key,
+# and publishes a GitHub release that the app's UpdateChecker offers on the device.
 
 on:
   schedule:
     - cron: "17 20 * * *" # 04:17 Hong Kong time
   push:
     branches: [ "rj" ]
+    paths-ignore:
+      - ".github/workflows/**"
   workflow_dispatch:
     inputs:
       force:
-        description: "Build even if RF has nothing new"
+        description: "Build even if RF has no new stable release"
         type: boolean
         default: false
 
@@ -29,29 +32,57 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.sync.outputs.build }}
-      sha: ${{ steps.sync.outputs.sha }}
+      rebase: ${{ steps.sync.outputs.rebase }}
+      stable_tag: ${{ steps.sync.outputs.stable_tag }}
+      stable_sha: ${{ steps.sync.outputs.stable_sha }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: rj
           fetch-depth: 0
       - id: sync
-        name: Rebase rj onto RF experimental
+        name: Check latest RF stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "yaakauna"
           git config user.email "yaakauna@users.noreply.github.com"
           git remote add upstream https://github.com/rfandango/azahar-rf.git
-          git fetch upstream experimental
+
+          stable_tag=$(gh api 'repos/rfandango/azahar-rf/releases?per_page=30' \
+            --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("turnip-") | not))] | first | .tag_name // empty')
+          if [ -z "$stable_tag" ]; then
+            echo "No upstream stable release found."
+            exit 1
+          fi
+          echo "Latest RF stable release tag: $stable_tag"
+
+          git fetch --no-tags upstream "refs/tags/${stable_tag}:refs/tags/upstream-stable"
+          stable_sha=$(git rev-parse "upstream-stable^{commit}")
+          echo "Latest RF stable commit: $stable_sha"
+
           build=false
-          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; then build=true; fi
-          if ! git merge-base --is-ancestor upstream/experimental HEAD; then
-            echo "RF has new commits:"; git log --oneline HEAD..upstream/experimental | head -50
-            git rebase upstream/experimental   # fails the job on a conflict: fix it by hand
-            git push --force-with-lease origin HEAD:rj
+          rebase=false
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; then
             build=true
           fi
+
+          if git merge-base --is-ancestor "$stable_sha" HEAD; then
+            echo "rj is already at or ahead of RF stable $stable_tag ($stable_sha)."
+          elif gh release view "rj-${stable_tag}" >/dev/null 2>&1; then
+            echo "Release rj-${stable_tag} already exists."
+          else
+            echo "New RF stable release $stable_tag ($stable_sha); testing rebase..."
+            git rebase "$stable_sha"   # fails the job on a conflict: fix it by hand
+            git push --force-with-lease origin HEAD:rj || echo "Note: GITHUB_TOKEN cannot push workflow commits; continuing to build & publish release."
+            build=true
+            rebase=true
+          fi
+
           echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "rebase=$rebase" >> "$GITHUB_OUTPUT"
+          echo "stable_tag=$stable_tag" >> "$GITHUB_OUTPUT"
+          echo "stable_sha=$stable_sha" >> "$GITHUB_OUTPUT"
 
   android:
     needs: sync
@@ -66,9 +97,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.sync.outputs.sha }}
+          ref: rj
           submodules: recursive
           fetch-depth: 0
+      - name: Rebase onto RF stable release
+        if: needs.sync.outputs.rebase == 'true'
+        run: |
+          git config user.name "yaakauna"
+          git config user.email "yaakauna@users.noreply.github.com"
+          git remote add upstream https://github.com/rfandango/azahar-rf.git
+          git fetch --no-tags upstream "refs/tags/${{ needs.sync.outputs.stable_tag }}:refs/tags/upstream-stable"
+          if ! git merge-base --is-ancestor "${{ needs.sync.outputs.stable_sha }}" HEAD; then
+            git rebase "${{ needs.sync.outputs.stable_sha }}"
+            git submodule update --init --recursive
+          fi
       - name: Set up cache
         uses: actions/cache@v5
         with:
@@ -76,7 +118,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-rj-android-${{ needs.sync.outputs.sha }}
+          key: ${{ runner.os }}-rj-android-${{ needs.sync.outputs.stable_sha }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-rj-android-
       - name: Install tools
@@ -97,19 +139,25 @@ jobs:
           mkdir -p out
           apk=$(find src/android/app/build/outputs/apk/vanilla/release -name '*.apk' | head -1)
           short=$(git rev-parse --short=9 HEAD)
-          cp "$apk" "out/Azahar-RJ-${short}.apk"
-          apksigner verify --print-certs "out/Azahar-RJ-${short}.apk" | head -3
+          if [ "${{ needs.sync.outputs.rebase }}" = "true" ]; then
+            label="${{ needs.sync.outputs.stable_tag }}"
+          else
+            label="$short"
+          fi
+          cp "$apk" "out/Azahar-RJ-${label}.apk"
+          apksigner verify --print-certs "out/Azahar-RJ-${label}.apk" | head -3
+          echo "LABEL=${label}" >> "$GITHUB_ENV"
           echo "SHORT=${short}" >> "$GITHUB_ENV"
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: azahar-rj-${{ env.SHORT }}
+          name: azahar-rj-${{ env.LABEL }}
           path: out/*.apk
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "rj-${SHORT}" out/*.apk \
-            --target "${{ needs.sync.outputs.sha }}" \
-            --title "Azahar RJ ${SHORT}" \
-            --notes "Azahar RF experimental + Azahar RJ changes. Built from ${{ needs.sync.outputs.sha }}."
+          gh release create "rj-${LABEL}" out/*.apk \
+            --target rj \
+            --title "Azahar RJ ${LABEL}" \
+            --notes "Azahar RF stable (${{ needs.sync.outputs.stable_tag }}) + Azahar RJ changes. Built from ${SHORT}."
